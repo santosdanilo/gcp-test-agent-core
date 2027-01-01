@@ -16,7 +16,8 @@ from gcp_test_agent_core.content_qa import (
     create_quality_gate,
     create_quality_loop,
 )
-from gcp_test_agent_core.models import CoreSettings, ServiceStatus
+from gcp_test_agent_core.models import CoreSettings, ServiceStatus, SessionBackend
+from gcp_test_agent_core.sessions import create_session_service
 from gcp_test_agent_core.tools import check_service_status, get_utc_time
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "CoreSettings",
     "QualityGateAgent",
     "ServiceStatus",
+    "SessionBackend",
     "check_service_status",
     "content_qa_agent",
     "create_academic_fact_checker",
@@ -37,6 +39,7 @@ __all__ = [
     "create_quality_checker",
     "create_quality_gate",
     "create_quality_loop",
+    "create_session_service",
     "get_utc_time",
     "root_agent",
 ]

@@ -165,3 +165,27 @@ def test_quality_gate_agent_escalation() -> None:
     bad_events = asyncio.run(run_gate("not-a-number"))
     assert len(bad_events) == 1
     assert not bad_events[0].actions.escalate
+
+
+def test_create_session_service_backends() -> None:
+    pytest.importorskip("google.adk")
+    from google.adk.sessions import InMemorySessionService, VertexAiSessionService
+
+    from gcp_test_agent_core import create_session_service
+
+    in_mem = create_session_service(CoreSettings(_env_file=None))
+    assert isinstance(in_mem, InMemorySessionService)
+
+    with pytest.raises(ValueError, match="GOOGLE_CLOUD_PROJECT, AGENT_ENGINE_ID"):
+        create_session_service(CoreSettings(_env_file=None, session_backend="vertex_ai"))
+
+    vertex = create_session_service(
+        CoreSettings(
+            _env_file=None,
+            session_backend="vertex_ai",
+            google_cloud_project="my-project",
+            agent_engine_location="us-central1",
+            agent_engine_id="12345",
+        )
+    )
+    assert isinstance(vertex, VertexAiSessionService)
