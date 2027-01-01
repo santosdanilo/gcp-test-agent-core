@@ -85,6 +85,7 @@ def test_create_agent_and_root_agent() -> None:
 def test_create_content_qa_agent_structure() -> None:
     pytest.importorskip("google.adk")
     from gcp_test_agent_core import (
+        ContentQAStateKeys,
         content_qa_agent,
         create_academic_fact_checker,
         create_content_qa_agent,
@@ -125,13 +126,14 @@ def test_create_content_qa_agent_structure() -> None:
 
     custom_settings = CoreSettings(_env_file=None, model_name="gemini-2.5-flash")
     assert create_intake_agent(custom_settings).model == "gemini-2.5-flash"
-    assert create_academic_fact_checker(custom_settings).name == "fact_checker_academic"
-    assert create_news_fact_checker(custom_settings).name == "fact_checker_news"
-    assert create_official_fact_checker(custom_settings).name == "fact_checker_official"
+    assert create_intake_agent(custom_settings).output_key == ContentQAStateKeys.CONTENT
+    assert create_academic_fact_checker(custom_settings).output_key == ContentQAStateKeys.FACT_CHECK_ACADEMIC
+    assert create_news_fact_checker(custom_settings).output_key == ContentQAStateKeys.FACT_CHECK_NEWS
+    assert create_official_fact_checker(custom_settings).output_key == ContentQAStateKeys.FACT_CHECK_OFFICIAL
     assert len(create_fact_check_workflow(custom_settings).sub_agents) == 3
-    assert create_quality_checker(custom_settings).name == "quality_checker"
+    assert create_quality_checker(custom_settings).output_key == ContentQAStateKeys.QUALITY_SCORE
     assert create_quality_gate().name == "quality_gate"
-    assert create_content_refiner(custom_settings).name == "content_refiner"
+    assert create_content_refiner(custom_settings).output_key == ContentQAStateKeys.CONTENT
     assert len(create_quality_loop(custom_settings).sub_agents) == 3
 
 

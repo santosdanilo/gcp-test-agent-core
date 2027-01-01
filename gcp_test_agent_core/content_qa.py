@@ -6,6 +6,8 @@ LoopAgent with dynamic escalation via BaseAgent) inside the shared core package.
 
 from __future__ import annotations
 
+from enum import StrEnum
+
 from google.adk.agents import BaseAgent, LlmAgent, LoopAgent, ParallelAgent, SequentialAgent
 from google.adk.events import Event, EventActions
 from google.genai import types
@@ -13,11 +15,21 @@ from google.genai import types
 from gcp_test_agent_core.models.settings import CoreSettings
 
 
+class ContentQAStateKeys(StrEnum):
+    """Centralized session state keys shared across Content QA stages."""
+
+    CONTENT = "content"
+    FACT_CHECK_ACADEMIC = "fact_check_academic"
+    FACT_CHECK_NEWS = "fact_check_news"
+    FACT_CHECK_OFFICIAL = "fact_check_official"
+    QUALITY_SCORE = "quality_score"
+
+
 class QualityGateAgent(BaseAgent):
     """Escalates loop termination if the quality threshold (>= 8) is met."""
 
     async def _run_async_impl(self, ctx):
-        quality_score_text = ctx.session.state.get("quality_score", "0")
+        quality_score_text = ctx.session.state.get(ContentQAStateKeys.QUALITY_SCORE, "0")
 
         try:
             quality_score = float(quality_score_text)
@@ -57,7 +69,7 @@ def create_intake_agent(settings: CoreSettings | None = None) -> LlmAgent:
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="intake",
-        output_key="content",
+        output_key=ContentQAStateKeys.CONTENT,
         instruction="""
         You are an intake specialist for content quality assurance.
 
@@ -71,9 +83,9 @@ def create_academic_fact_checker(settings: CoreSettings | None = None) -> LlmAge
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="fact_checker_academic",
-        output_key="fact_check_academic",
-        instruction="""
-        Verify facts in content: {content}
+        output_key=ContentQAStateKeys.FACT_CHECK_ACADEMIC,
+        instruction=f"""
+        Verify facts in content: {{{ContentQAStateKeys.CONTENT}}}
 
         Focus on ACADEMIC SOURCES:
         - Research papers
@@ -89,9 +101,9 @@ def create_news_fact_checker(settings: CoreSettings | None = None) -> LlmAgent:
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="fact_checker_news",
-        output_key="fact_check_news",
-        instruction="""
-        Verify facts in content: {content}
+        output_key=ContentQAStateKeys.FACT_CHECK_NEWS,
+        instruction=f"""
+        Verify facts in content: {{{ContentQAStateKeys.CONTENT}}}
 
         Focus on NEWS SOURCES:
         - Major news outlets
@@ -107,9 +119,9 @@ def create_official_fact_checker(settings: CoreSettings | None = None) -> LlmAge
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="fact_checker_official",
-        output_key="fact_check_official",
-        instruction="""
-        Verify facts in content: {content}
+        output_key=ContentQAStateKeys.FACT_CHECK_OFFICIAL,
+        instruction=f"""
+        Verify facts in content: {{{ContentQAStateKeys.CONTENT}}}
 
         Focus on OFFICIAL SOURCES:
         - Government data
@@ -137,12 +149,12 @@ def create_quality_checker(settings: CoreSettings | None = None) -> LlmAgent:
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="quality_checker",
-        output_key="quality_score",
-        instruction="""
+        output_key=ContentQAStateKeys.QUALITY_SCORE,
+        instruction=f"""
         Assess overall content quality based on fact-checking results:
-        - Academic sources: {fact_check_academic}
-        - News sources: {fact_check_news}
-        - Official sources: {fact_check_official}
+        - Academic sources: {{{ContentQAStateKeys.FACT_CHECK_ACADEMIC}}}
+        - News sources: {{{ContentQAStateKeys.FACT_CHECK_NEWS}}}
+        - Official sources: {{{ContentQAStateKeys.FACT_CHECK_OFFICIAL}}}
 
         Calculate OVERALL QUALITY SCORE (0-10).
         If score >= 8, content meets quality standards.
@@ -162,12 +174,12 @@ def create_content_refiner(settings: CoreSettings | None = None) -> LlmAgent:
     return LlmAgent(
         model=(settings or CoreSettings()).model_name,
         name="content_refiner",
-        output_key="content",
-        instruction="""
+        output_key=ContentQAStateKeys.CONTENT,
+        instruction=f"""
         Refine content based on fact-checking feedback:
-        - Academic: {fact_check_academic}
-        - News: {fact_check_news}
-        - Official: {fact_check_official}
+        - Academic: {{{ContentQAStateKeys.FACT_CHECK_ACADEMIC}}}
+        - News: {{{ContentQAStateKeys.FACT_CHECK_NEWS}}}
+        - Official: {{{ContentQAStateKeys.FACT_CHECK_OFFICIAL}}}
 
         Improve accuracy, clarity, and source citations.
         Return refined content.
