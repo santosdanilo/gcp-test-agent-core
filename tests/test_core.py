@@ -80,3 +80,83 @@ def test_create_agent_and_root_agent() -> None:
     assert custom.name == "gcp_test_agent_core"
     assert custom.model == "gemini-2.5-flash"
     assert len(custom.tools) == 2
+
+
+def test_create_content_qa_agent_structure() -> None:
+    pytest.importorskip("google.adk")
+    from gcp_test_agent_core import (
+        content_qa_agent,
+        create_academic_fact_checker,
+        create_content_qa_agent,
+        create_content_refiner,
+        create_fact_check_workflow,
+        create_intake_agent,
+        create_news_fact_checker,
+        create_official_fact_checker,
+        create_quality_checker,
+        create_quality_gate,
+        create_quality_loop,
+    )
+
+    assert content_qa_agent.name == "content_qa_system"
+    assert [a.name for a in content_qa_agent.sub_agents] == [
+        "intake",
+        "fact_check_parallel",
+        "quality_loop",
+    ]
+
+    parallel = content_qa_agent.sub_agents[1]
+    assert [a.name for a in parallel.sub_agents] == [
+        "fact_checker_academic",
+        "fact_checker_news",
+        "fact_checker_official",
+    ]
+
+    loop = content_qa_agent.sub_agents[2]
+    assert loop.max_iterations == 5
+    assert [a.name for a in loop.sub_agents] == [
+        "quality_checker",
+        "quality_gate",
+        "content_refiner",
+    ]
+
+    custom_qa = create_content_qa_agent(CoreSettings(_env_file=None, model_name="gemini-2.5-flash"))
+    assert custom_qa.sub_agents[0].model == "gemini-2.5-flash"
+
+    custom_settings = CoreSettings(_env_file=None, model_name="gemini-2.5-flash")
+    assert create_intake_agent(custom_settings).model == "gemini-2.5-flash"
+    assert create_academic_fact_checker(custom_settings).name == "fact_checker_academic"
+    assert create_news_fact_checker(custom_settings).name == "fact_checker_news"
+    assert create_official_fact_checker(custom_settings).name == "fact_checker_official"
+    assert len(create_fact_check_workflow(custom_settings).sub_agents) == 3
+    assert create_quality_checker(custom_settings).name == "quality_checker"
+    assert create_quality_gate().name == "quality_gate"
+    assert create_content_refiner(custom_settings).name == "content_refiner"
+    assert len(create_quality_loop(custom_settings).sub_agents) == 3
+
+
+def test_quality_gate_agent_escalation() -> None:
+    pytest.importorskip("google.adk")
+    import asyncio
+    from types import SimpleNamespace
+    from gcp_test_agent_core import QualityGateAgent
+
+    gate = QualityGateAgent(name="quality_gate")
+
+    async def run_gate(score_value: str):
+        ctx = SimpleNamespace(session=SimpleNamespace(state={"quality_score": score_value}))
+        return [event async for event in gate._run_async_impl(ctx)]
+
+    high_events = asyncio.run(run_gate("8.5"))
+    assert len(high_events) == 1
+    assert high_events[0].actions.escalate is True
+    assert "8.5/10" in high_events[0].content.parts[0].text
+
+    low_events = asyncio.run(run_gate("6"))
+    assert len(low_events) == 1
+    assert not low_events[0].actions.escalate
+    assert "6.0/10" in low_events[0].content.parts[0].text
+
+    bad_events = asyncio.run(run_gate("not-a-number"))
+    assert len(bad_events) == 1
+    assert not bad_events[0].actions.escalate
