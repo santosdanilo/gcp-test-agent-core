@@ -144,7 +144,10 @@ def test_quality_gate_agent_escalation() -> None:
     gate = QualityGateAgent(name="quality_gate")
 
     async def run_gate(score_value: str):
-        ctx = SimpleNamespace(session=SimpleNamespace(state={"quality_score": score_value}))
+        ctx = SimpleNamespace(
+            invocation_id="test-invocation",
+            session=SimpleNamespace(state={"quality_score": score_value}),
+        )
         return [event async for event in gate._run_async_impl(ctx)]
 
     high_events = asyncio.run(run_gate("8.5"))

@@ -27,6 +27,7 @@ class QualityGateAgent(BaseAgent):
         if quality_score >= 8:
             yield Event(
                 author=self.name,
+                invocation_id=ctx.invocation_id,
                 content=types.Content(
                     role="model",
                     parts=[types.Part(text=f"✓ Quality threshold met: {quality_score}/10")],
@@ -36,6 +37,7 @@ class QualityGateAgent(BaseAgent):
         else:
             yield Event(
                 author=self.name,
+                invocation_id=ctx.invocation_id,
                 content=types.Content(
                     role="model",
                     parts=[
